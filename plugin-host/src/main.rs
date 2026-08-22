@@ -282,6 +282,7 @@ fn main() {
         match spec {
             "__test__" => {
                 runtime.write_test_magic();
+                runtime.signal_ready();
                 Some(0)
             }
             "__crash__" => {
