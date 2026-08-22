@@ -498,13 +498,13 @@ fn build_clip_packet(command: &[String]) -> Result<Vec<u8>, String> {
     require_len(command, 2)?;
     match command[1].as_str() {
         "add" => {
-            require_len(command, 12)?;
-            let kind = parse_kind(&command[11])?;
-            let source = command.get(12).cloned().unwrap_or_default();
-            let preview = command.get(13).cloned().unwrap_or_default();
+            require_len(command, 13)?;
+            let kind = parse_kind(&command[12])?;
+            let source = command.get(13).cloned().unwrap_or_default();
+            let preview = command.get(14).cloned().unwrap_or_default();
             Ok(osc_packet_with_args(
                 "/clip/add",
-                "sssiiiiiiiiss",
+                "ssiiiiiiiisss",
                 &[
                     OscArg::String(command[2].clone()),
                     OscArg::String(command[3].clone()),
@@ -1676,11 +1676,60 @@ enum OscArg {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_packet, parse_bool, parse_command_file, parse_float, parse_int, tokenize_line,
+        build_clip_packet, build_packet, parse_bool, parse_command_file, parse_float, parse_int,
+        tokenize_line,
     };
 
     fn packet_starts_with_address(packet: &[u8], address: &str) -> bool {
         packet.starts_with(address.as_bytes()) && packet[address.len()] == 0
+    }
+
+    #[test]
+    fn clip_add_accepts_the_documented_argument_order() {
+        // Documented order:
+        //   clip add <track> <name> <start> <length> <offset> <channel>
+        //           <muted> <fade_enabled> <fade_in> <fade_out> <audio|midi> [source]
+        // `kind` previously shared an index with `fade_out`, so no invocation
+        // could satisfy both and the command always failed.
+        let command: Vec<String> = [
+            "clip",
+            "add",
+            "drums",
+            "take1",
+            "0",
+            "960000",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "audio",
+            "/tmp/take1.wav",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+
+        let packet = build_clip_packet(&command).expect("documented argument order should parse");
+
+        let tags = b",ssiiiiiiiisss";
+        assert!(
+            packet.windows(tags.len()).any(|w| w == tags),
+            "packet type tags should match the argument list"
+        );
+    }
+
+    #[test]
+    fn clip_add_rejects_a_non_kind_in_the_kind_position() {
+        let command: Vec<String> = [
+            "clip", "add", "drums", "take1", "0", "960000", "0", "0", "0", "0", "0", "0", "7",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+
+        assert!(build_clip_packet(&command).is_err());
     }
 
     #[test]
