@@ -61,7 +61,11 @@ impl Drop for ComInitGuard {
 
 #[cfg(unix)]
 mod x11_ffi {
-    use std::os::raw::{c_char, c_int, c_long, c_uint, c_ulong};
+    use std::os::raw::{c_char, c_int, c_long, c_ulong};
+    // Only the real Xlib declarations below take `c_uint`; the macOS shims
+    // import it themselves.
+    #[cfg(not(target_os = "macos"))]
+    use std::os::raw::c_uint;
     pub type Atom = c_ulong;
     pub type Display = std::ffi::c_void;
     pub type Window = c_ulong;
@@ -111,6 +115,7 @@ mod x11_ffi {
         pub pad: [c_long; 24],
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[link(name = "X11")]
     unsafe extern "C" {
         pub fn XOpenDisplay(display_name: *const c_char) -> *mut Display;
@@ -165,6 +170,176 @@ mod x11_ffi {
         pub fn XFlush(display: *mut Display) -> c_int;
         pub fn XSync(display: *mut Display, discard: c_int) -> c_int;
     }
+
+    /// macOS ships no system libX11, so `-lX11` cannot be linked there. These
+    /// shims keep the module compiling with the call sites below unchanged;
+    /// `open_display` returns null, so every GUI entry point fails with the
+    /// existing "failed to open X11 display" error. Real macOS plugin-GUI
+    /// hosting needs a Cocoa/NSView container and is not implemented yet.
+    #[cfg(target_os = "macos")]
+    mod stub {
+        use super::{Atom, Display, Window, XEvent};
+        use std::os::raw::{c_char, c_int, c_long, c_uint, c_ulong};
+
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn open_display(_display_name: *const c_char) -> *mut Display {
+            std::ptr::null_mut()
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn close_display(_display: *mut Display) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn default_screen(_display: *mut Display) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn root_window(_display: *mut Display, _screen: c_int) -> Window {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn black_pixel(_display: *mut Display, _screen: c_int) -> c_ulong {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn white_pixel(_display: *mut Display, _screen: c_int) -> c_ulong {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn create_simple_window(
+            _display: *mut Display,
+            _parent: Window,
+            _x: c_int,
+            _y: c_int,
+            _width: c_uint,
+            _height: c_uint,
+            _border_width: c_uint,
+            _border: c_ulong,
+            _background: c_ulong,
+        ) -> Window {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn store_name(
+            _display: *mut Display,
+            _w: Window,
+            _name: *const c_char,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn map_window(_display: *mut Display, _w: Window) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn map_raised(_display: *mut Display, _w: Window) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn unmap_window(_display: *mut Display, _w: Window) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn destroy_window(_display: *mut Display, _w: Window) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn select_input(
+            _display: *mut Display,
+            _w: Window,
+            _event_mask: c_long,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn intern_atom(
+            _display: *mut Display,
+            _atom_name: *const c_char,
+            _only_if_exists: c_int,
+        ) -> Atom {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn set_wm_protocols(
+            _display: *mut Display,
+            _w: Window,
+            _protocols: *mut Atom,
+            _count: c_int,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn pending(_display: *mut Display) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn next_event(
+            _display: *mut Display,
+            _event_return: *mut XEvent,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn reparent_window(
+            _display: *mut Display,
+            _w: Window,
+            _parent: Window,
+            _x: c_int,
+            _y: c_int,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn resize_window(
+            _display: *mut Display,
+            _w: Window,
+            _width: c_uint,
+            _height: c_uint,
+        ) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn flush(_display: *mut Display) -> c_int {
+            0
+        }
+        /// # Safety
+        /// Never dereferences its arguments.
+        pub unsafe extern "C" fn sync(_display: *mut Display, _discard: c_int) -> c_int {
+            0
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub use stub::{
+        black_pixel as XBlackPixel, close_display as XCloseDisplay,
+        create_simple_window as XCreateSimpleWindow, default_screen as XDefaultScreen,
+        destroy_window as XDestroyWindow, flush as XFlush, intern_atom as XInternAtom,
+        map_raised as XMapRaised, map_window as XMapWindow, next_event as XNextEvent,
+        open_display as XOpenDisplay, pending as XPending, reparent_window as XReparentWindow,
+        resize_window as XResizeWindow, root_window as XRootWindow, select_input as XSelectInput,
+        set_wm_protocols as XSetWMProtocols, store_name as XStoreName, sync as XSync,
+        unmap_window as XUnmapWindow, white_pixel as XWhitePixel,
+    };
 }
 
 #[cfg(unix)]

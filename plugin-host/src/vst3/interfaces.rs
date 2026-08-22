@@ -1470,7 +1470,7 @@ static HOST_ATTRIBUTE_LIST_VTBL: IAttributeListVtbl = IAttributeListVtbl {
 
 /// VST3 bundles keep their Unix binary under `Contents/<arch>-linux/`. The
 /// directory name follows the host architecture, so it cannot be hardcoded.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 const VST3_UNIX_ARCH_DIR: &str = if cfg!(target_arch = "x86_64") {
     "x86_64-linux"
 } else if cfg!(target_arch = "aarch64") {
@@ -1482,7 +1482,30 @@ const VST3_UNIX_ARCH_DIR: &str = if cfg!(target_arch = "x86_64") {
 };
 
 fn get_module_path(bundle_path: &Path) -> Result<std::path::PathBuf, String> {
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        let macos_dir = bundle_path.join("Contents").join("MacOS");
+        let module = macos_dir.join(
+            bundle_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("plugin"),
+        );
+        if module.exists() {
+            Ok(module)
+        } else if let Some(found) = std::fs::read_dir(&macos_dir).ok().and_then(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .find(|path| path.is_file())
+        }) {
+            Ok(found)
+        } else {
+            Err(format!("VST3 module not found under {macos_dir:?}"))
+        }
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         let module = bundle_path
             .join("Contents")
@@ -1547,12 +1570,7 @@ fn get_module_path(bundle_path: &Path) -> Result<std::path::PathBuf, String> {
         ))
     }
 
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "windows"
-    )))]
+    #[cfg(not(any(unix, windows)))]
     {
         Err("Unsupported platform".to_string())
     }
@@ -1612,7 +1630,7 @@ mod tests {
         assert_eq!(extract_cstring(&bytes), "XYZ");
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn get_module_path_returns_unix_shared_object_path() {
         let bundle_path = unique_temp_dir("vst3-module").join("Example.vst3");
@@ -1631,7 +1649,7 @@ mod tests {
         let _ = fs::remove_dir_all(bundle_path.parent().expect("bundle parent"));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn get_module_path_errors_when_unix_module_is_missing() {
         let bundle_path = unique_temp_dir("missing-vst3").join("Missing.vst3");
@@ -1640,6 +1658,51 @@ mod tests {
         let err = get_module_path(&bundle_path).expect_err("missing module should error");
 
         assert!(err.contains("Missing.so"));
+
+        let _ = fs::remove_dir_all(bundle_path.parent().expect("bundle parent"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn get_module_path_returns_macos_bundle_binary_path() {
+        let bundle_path = unique_temp_dir("vst3-module").join("Example.vst3");
+        let module_path = bundle_path.join("Contents").join("MacOS").join("Example");
+        fs::create_dir_all(module_path.parent().expect("module parent"))
+            .expect("create module directory");
+        File::create(&module_path).expect("create module file");
+
+        let resolved = get_module_path(&bundle_path).expect("resolve module path");
+
+        assert_eq!(resolved, module_path);
+
+        let _ = fs::remove_dir_all(bundle_path.parent().expect("bundle parent"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn get_module_path_falls_back_to_only_binary_in_macos_dir() {
+        let bundle_path = unique_temp_dir("vst3-renamed").join("Example.vst3");
+        let macos_dir = bundle_path.join("Contents").join("MacOS");
+        fs::create_dir_all(&macos_dir).expect("create module directory");
+        let module_path = macos_dir.join("DifferentName");
+        File::create(&module_path).expect("create module file");
+
+        let resolved = get_module_path(&bundle_path).expect("resolve module path");
+
+        assert_eq!(resolved, module_path);
+
+        let _ = fs::remove_dir_all(bundle_path.parent().expect("bundle parent"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn get_module_path_errors_when_macos_module_is_missing() {
+        let bundle_path = unique_temp_dir("missing-vst3").join("Missing.vst3");
+        fs::create_dir_all(&bundle_path).expect("create bundle directory");
+
+        let err = get_module_path(&bundle_path).expect_err("missing module should error");
+
+        assert!(err.contains("MacOS"));
 
         let _ = fs::remove_dir_all(bundle_path.parent().expect("bundle parent"));
     }

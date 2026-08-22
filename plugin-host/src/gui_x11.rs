@@ -1,6 +1,6 @@
 //! Shared X11 container-window helpers for hosting plugin GUIs.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub mod x11 {
     use std::os::raw::{c_char, c_int, c_uint, c_ulong};
     use std::sync::Once;
@@ -145,5 +145,48 @@ pub mod x11 {
         }
 
         Ok(ContainerWindow { display, window })
+    }
+}
+
+/// macOS has no system X11, so the Xlib container window above cannot be built
+/// there. This variant keeps the same surface so callers stay platform-neutral;
+/// creating a window always fails. Hosting plugin GUIs on macOS needs a
+/// Cocoa/NSView container (VST3 `NSView`, CLAP `CLAP_WINDOW_API_COCOA`), which
+/// is not implemented yet.
+#[cfg(target_os = "macos")]
+pub mod x11 {
+    pub type Display = std::ffi::c_void;
+    pub type Window = std::os::raw::c_ulong;
+
+    pub struct ContainerWindow {
+        _private: (),
+    }
+
+    impl ContainerWindow {
+        pub fn window(&self) -> Window {
+            0
+        }
+
+        pub fn map(&self) {}
+
+        pub fn unmap(&self) {}
+
+        pub fn resize(&self, _width: u32, _height: u32) {}
+    }
+
+    // Mirrors the Xlib variant, which tears the window down on drop. Callers
+    // rely on `drop`/`mem::forget` being meaningful for this type.
+    impl Drop for ContainerWindow {
+        fn drop(&mut self) {}
+    }
+
+    pub fn create_container_window(
+        _display_name: Option<&str>,
+        _parent: Option<Window>,
+        _title: &str,
+        _width: u32,
+        _height: u32,
+    ) -> Result<ContainerWindow, String> {
+        Err("hosting plugin GUIs is not supported on macOS yet".to_string())
     }
 }

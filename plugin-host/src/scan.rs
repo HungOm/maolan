@@ -409,13 +409,17 @@ pub fn scan_clap_plugin(plugin_path: &str) -> ScanResult {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn default_clap_search_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    #[cfg(unix)]
-    {
-        crate::paths::push_unix_plugin_roots(&mut roots, "clap");
-    }
+    crate::paths::push_macos_audio_plugin_roots(&mut roots, "CLAP");
+    roots
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn default_clap_search_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    crate::paths::push_unix_plugin_roots(&mut roots, "clap");
     roots
 }
 
@@ -426,12 +430,7 @@ fn default_clap_search_roots() -> Vec<PathBuf> {
     roots
 }
 
-#[cfg(not(any(
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "openbsd",
-    target_os = "windows"
-)))]
+#[cfg(not(any(unix, windows)))]
 fn default_clap_search_roots() -> Vec<PathBuf> {
     Vec::new()
 }

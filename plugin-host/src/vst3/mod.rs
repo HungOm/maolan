@@ -13,24 +13,24 @@ pub use state::{MemoryStream, Vst3PluginState, ibstream_ptr};
 
 pub use processor::list_plugins;
 
-#[cfg(any(
-    target_os = "linux",
-    target_os = "freebsd",
-    target_os = "openbsd",
-    target_os = "windows"
-))]
+#[cfg(any(unix, windows))]
 use crate::paths;
 use std::path::PathBuf;
 
 pub fn default_vst3_search_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        paths::push_macos_audio_plugin_roots(&mut roots, "VST3");
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         paths::push_unix_plugin_roots(&mut roots, "vst3");
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(windows)]
     {
         paths::push_windows_vst3_roots(&mut roots);
     }
