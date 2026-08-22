@@ -1468,12 +1468,25 @@ static HOST_ATTRIBUTE_LIST_VTBL: IAttributeListVtbl = IAttributeListVtbl {
     getBinary: host_attr_get_binary,
 };
 
+/// VST3 bundles keep their Unix binary under `Contents/<arch>-linux/`. The
+/// directory name follows the host architecture, so it cannot be hardcoded.
+#[cfg(unix)]
+const VST3_UNIX_ARCH_DIR: &str = if cfg!(target_arch = "x86_64") {
+    "x86_64-linux"
+} else if cfg!(target_arch = "aarch64") {
+    "aarch64-linux"
+} else if cfg!(target_arch = "arm") {
+    "armv7l-linux"
+} else {
+    "i386-linux"
+};
+
 fn get_module_path(bundle_path: &Path) -> Result<std::path::PathBuf, String> {
     #[cfg(unix)]
     {
         let module = bundle_path
             .join("Contents")
-            .join("x86_64-linux")
+            .join(VST3_UNIX_ARCH_DIR)
             .join(format!(
                 "{}.so",
                 bundle_path
@@ -1605,7 +1618,7 @@ mod tests {
         let bundle_path = unique_temp_dir("vst3-module").join("Example.vst3");
         let module_path = bundle_path
             .join("Contents")
-            .join("x86_64-linux")
+            .join(VST3_UNIX_ARCH_DIR)
             .join("Example.so");
         fs::create_dir_all(module_path.parent().expect("module parent"))
             .expect("create module directory");
