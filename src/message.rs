@@ -47,7 +47,20 @@ pub enum BurnBackendOption {
 }
 
 impl BurnBackendOption {
-    pub const ALL: [Self; 2] = [Self::Cpu, Self::Vulkan];
+    /// macOS has no Vulkan driver, and maolan-generate does not expose wgpu's
+    /// Metal backend yet, so only the CPU backend can run there.
+    #[cfg(target_os = "macos")]
+    pub const ALL: &'static [Self] = &[Self::Cpu];
+    #[cfg(not(target_os = "macos"))]
+    pub const ALL: &'static [Self] = &[Self::Cpu, Self::Vulkan];
+
+    pub const fn platform_default() -> Self {
+        if cfg!(target_os = "macos") {
+            Self::Cpu
+        } else {
+            Self::Vulkan
+        }
+    }
 
     pub fn as_ipc_str(self) -> &'static str {
         match self {

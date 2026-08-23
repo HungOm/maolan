@@ -1090,7 +1090,7 @@ impl Default for Maolan {
             log_viewer_highlights: LogHighlightSettings::default(),
 
             generate_audio_tags_input: String::new(),
-            generate_audio_backend: BurnBackendOption::Vulkan,
+            generate_audio_backend: BurnBackendOption::platform_default(),
             generate_audio_key_root: NoteName::C,
             generate_audio_key_mode: KeyMode::Major,
 
@@ -1105,7 +1105,7 @@ impl Default for Maolan {
             generate_audio_process_id: None,
             generate_midi_model: GenerateMidiModelOption::TextToMidi,
             generate_midi_prompt_editor: text_editor::Content::new(),
-            generate_midi_backend: BurnBackendOption::Vulkan,
+            generate_midi_backend: BurnBackendOption::platform_default(),
             generate_midi_key_root: NoteName::C,
             generate_midi_key_mode: KeyMode::Major,
             generate_midi_bpm_input: "120".to_string(),
