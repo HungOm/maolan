@@ -126,7 +126,7 @@ impl Maolan {
             Show::GenerateMidi => {
                 self.generate_midi_prompt_editor = text_editor::Content::new();
                 self.generate_midi_model = crate::message::GenerateMidiModelOption::TextToMidi;
-                self.generate_midi_backend = crate::message::BurnBackendOption::Vulkan;
+                self.generate_midi_backend = crate::message::BurnBackendOption::platform_default();
                 {
                     let state = self.state.blocking_read();
                     self.generate_midi_key_root = state.musical_key.root;
